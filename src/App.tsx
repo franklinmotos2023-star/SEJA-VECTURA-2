@@ -57,7 +57,7 @@ export default function App() {
   const projects: Project[] = [
     {
       id: "pro-1",
-      title: "Vectura Vendas 🛒",
+      title: "Site/App de Vendas 🛒",
       category: "apps",
       tag: "Site com Sistema Integrado",
       client: "Vectura Comercial",
@@ -74,7 +74,7 @@ export default function App() {
     },
     {
       id: "pro-2",
-      title: "Vectura MecFlow 🧰",
+      title: "Site/App com Ordem de Serviço 🧰",
       category: "apps",
       tag: "Gestão Operacional",
       client: "Mecânicas e Oficinas",
@@ -91,7 +91,7 @@ export default function App() {
     },
     {
       id: "pro-2-b",
-      title: "Vectura Quick Service 🏍️",
+      title: "Site/App para Agendamentos 🏍️",
       category: "apps",
       tag: "Agendamento de Serviços",
       client: "Oficinas de Motos & Carros",
@@ -108,7 +108,7 @@ export default function App() {
     },
     {
       id: "pro-2-c",
-      title: "Vectura Controle de Estoque 📦",
+      title: "Site/App para Estoque 📦",
       category: "apps",
       tag: "Gestão de Inventário",
       client: "Almoxarifado & Lojas",
@@ -125,7 +125,7 @@ export default function App() {
     },
     {
       id: "pro-3",
-      title: "Vectura Ponto Eletrônico ⏰",
+      title: "Site/App de Ponto Eletrônico ⏰",
       category: "apps",
       tag: "Aplicativo de Ponto",
       client: "Controle de Frequência",
