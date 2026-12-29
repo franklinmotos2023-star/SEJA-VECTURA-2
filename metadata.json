@@ -1,6 +1,6 @@
 {
   "name": "Vectura",
-  "description": "Landing page brutalista minimalista para a Vectura, focada em desenvolvimento de apps, mídias sociais e criação de conteúdo estratégico.",
-  "requestFramePermissions": [],
+  "description": "Portfólio minimalista da Vectura de sites e apps sob medida, com busca por texto ou voz e entrega em até 1 dia.",
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
