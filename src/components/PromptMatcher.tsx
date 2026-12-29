@@ -4,9 +4,10 @@ import {
   ArrowRight,
   ArrowUpRight,
   Clock,
+  Loader2,
   Mic,
-  MicOff,
-  RotateCcw
+  RotateCcw,
+  Square
 } from "lucide-react";
 import {
   PortfolioProject,
@@ -16,163 +17,230 @@ import {
 } from "../data/projects";
 import { TiltGlassCard } from "./TiltGlassCard";
 
-interface BrowserSpeechRecognition {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  maxAlternatives: number;
-  onstart: (() => void) | null;
-  onresult: ((event: SpeechRecognitionResultEvent) => void) | null;
-  onerror: ((event: SpeechRecognitionErrorEvent) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-  abort: () => void;
-}
-
-interface SpeechRecognitionResultEvent {
-  resultIndex: number;
-  results: {
-    length: number;
-    [index: number]: {
-      isFinal: boolean;
-      [index: number]: { transcript: string };
-    };
-  };
-}
-
-interface SpeechRecognitionErrorEvent {
-  error: string;
-}
-
-interface SpeechWindow extends Window {
-  SpeechRecognition?: new () => BrowserSpeechRecognition;
-  webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
-}
-
 interface PromptMatcherProps {
   onOpenDetails: (project: PortfolioProject) => void;
 }
 
+const MAX_RECORDING_MS = 45000;
+
+function pickSupportedMimeType(): string {
+  if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+    return "";
+  }
+  const candidates = [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/mp4",
+    "audio/ogg;codecs=opus",
+    "audio/ogg"
+  ];
+  return candidates.find((type) => MediaRecorder.isTypeSupported(type)) ?? "";
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result !== "string") {
+        reject(new Error("Falha ao ler áudio gravado."));
+        return;
+      }
+      const commaIndex = reader.result.indexOf(",");
+      resolve(commaIndex >= 0 ? reader.result.slice(commaIndex + 1) : reader.result);
+    };
+    reader.onerror = () => reject(new Error("Falha ao ler áudio gravado."));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export function PromptMatcher({ onOpenDetails }: PromptMatcherProps) {
   const [query, setQuery] = useState("");
-  const [isListening, setIsListening] = useState(false);
+  const [voiceState, setVoiceState] = useState<"idle" | "recording" | "transcribing">("idle");
   const [speechError, setSpeechError] = useState<string | null>(null);
   const [result, setResult] = useState<MatchResult | null>(null);
   const [activeQuery, setActiveQuery] = useState("");
   const [imageErrorId, setImageErrorId] = useState<Record<string, boolean>>({});
-  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
-  const baseTextRef = useRef("");
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<BlobPart[]>([]);
+  const maxTimerRef = useRef<number | null>(null);
+  const cancelledRef = useRef(false);
+
+  const isRecording = voiceState === "recording";
+  const isTranscribing = voiceState === "transcribing";
+
+  const releaseStream = () => {
+    if (maxTimerRef.current !== null) {
+      window.clearTimeout(maxTimerRef.current);
+      maxTimerRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+  };
 
   useEffect(() => {
     return () => {
-      if (recognitionRef.current) {
+      cancelledRef.current = true;
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
         try {
-          recognitionRef.current.onend = null;
-          recognitionRef.current.onerror = null;
-          recognitionRef.current.onresult = null;
-          recognitionRef.current.abort();
+          mediaRecorderRef.current.stop();
         } catch {
           // ignore cleanup errors
         }
-        recognitionRef.current = null;
       }
+      releaseStream();
     };
   }, []);
 
-  const stopListening = () => {
-    if (recognitionRef.current) {
-      const instance = recognitionRef.current;
-      recognitionRef.current = null;
-      try {
-        instance.stop();
-      } catch {
-        // ignore stop errors
-      }
-    }
-    setIsListening(false);
-  };
-
-  const handleToggleVoice = () => {
-    setSpeechError(null);
-
-    if (isListening || recognitionRef.current) {
-      stopListening();
+  const uploadForTranscription = async (audioBlob: Blob, mimeType: string) => {
+    if (audioBlob.size < 400) {
+      setVoiceState("idle");
+      setSpeechError("Áudio muito curto. Fale sua ideia por pelo menos 1 segundo.");
       return;
     }
 
-    const win = window as SpeechWindow;
-    const SpeechRecognitionCtor = win.SpeechRecognition || win.webkitSpeechRecognition;
+    setVoiceState("transcribing");
+    setSpeechError(null);
 
-    if (!SpeechRecognitionCtor) {
+    try {
+      const audioBase64 = await blobToBase64(audioBlob);
+      const response = await fetch("/api/transcribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          audioBase64,
+          mimeType: mimeType || audioBlob.type || "audio/webm"
+        })
+      });
+
+      const payload = (await response.json().catch(() => ({}))) as {
+        text?: string;
+        error?: string;
+      };
+
+      if (!response.ok || !payload.text) {
+        setSpeechError(
+          payload.error || "Não foi possível transcrever o áudio. Tente novamente ou digite."
+        );
+        return;
+      }
+
+      const transcribed = payload.text.trim();
+      setQuery((prev) => {
+        const current = prev.trim();
+        return current ? `${current} ${transcribed}` : transcribed;
+      });
+      textareaRef.current?.focus();
+    } catch {
+      setSpeechError("Sem conexão com o servidor de transcrição. Tente novamente ou digite.");
+    } finally {
+      setVoiceState("idle");
+    }
+  };
+
+  const stopRecording = () => {
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state !== "inactive") {
+      try {
+        recorder.stop();
+      } catch {
+        releaseStream();
+        setVoiceState("idle");
+      }
+    } else {
+      releaseStream();
+      setVoiceState("idle");
+    }
+  };
+
+  const startRecording = async () => {
+    setSpeechError(null);
+    cancelledRef.current = false;
+
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       setSpeechError(
-        "Transcrição por voz indisponível neste navegador. Use Chrome ou Safari, ou digite sua ideia."
+        "Gravação de áudio não suportada neste navegador. Digite sua ideia no campo acima."
       );
       textareaRef.current?.focus();
       return;
     }
 
-    // Start synchronously inside the click handler so the browser keeps the user gesture
-    // and reliably opens the microphone permission prompt without locking the audio device.
     try {
-      const recognition = new SpeechRecognitionCtor();
-      recognition.lang = "pt-BR";
-      recognition.interimResults = true;
-      recognition.continuous = false;
-      recognition.maxAlternatives = 1;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (cancelledRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
 
-      baseTextRef.current = query.trim();
+      streamRef.current = stream;
+      chunksRef.current = [];
 
-      recognition.onstart = () => {
-        setIsListening(true);
-        setSpeechError(null);
-      };
+      const mimeType = pickSupportedMimeType();
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
 
-      recognition.onresult = (event) => {
-        const parts: string[] = [];
-        for (let i = 0; i < event.results.length; i += 1) {
-          const transcript = event.results[i]?.[0]?.transcript?.trim();
-          if (transcript) parts.push(transcript);
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
+          chunksRef.current.push(event.data);
         }
-        const spoken = parts.join(" ").trim();
-        const combined = baseTextRef.current
-          ? `${baseTextRef.current} ${spoken}`.trim()
-          : spoken;
-        setQuery(combined);
       };
 
-      recognition.onerror = (event) => {
-        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-          setSpeechError(
-            "Microfone bloqueado. Permita o uso do microfone no ícone ao lado da barra de endereço."
-          );
-        } else if (event.error === "audio-capture") {
-          setSpeechError("Nenhum microfone disponível neste dispositivo.");
-        } else if (event.error === "network") {
-          setSpeechError("Falha de conexão na transcrição de voz. Tente novamente ou digite.");
-        } else if (event.error === "no-speech") {
-          setSpeechError("Nenhuma fala detectada. Tente novamente mais perto do microfone.");
-        } else if (event.error !== "aborted") {
-          setSpeechError("Não foi possível transcrever agora. Tente novamente ou digite.");
-        }
-        recognitionRef.current = null;
-        setIsListening(false);
+      recorder.onstop = () => {
+        const finalMime = recorder.mimeType || mimeType || "audio/webm";
+        const recordedChunks = chunksRef.current;
+        chunksRef.current = [];
+        mediaRecorderRef.current = null;
+        releaseStream();
+
+        if (cancelledRef.current) return;
+        const blob = new Blob(recordedChunks, { type: finalMime });
+        void uploadForTranscription(blob, finalMime);
       };
 
-      recognition.onend = () => {
-        recognitionRef.current = null;
-        setIsListening(false);
+      recorder.onerror = () => {
+        mediaRecorderRef.current = null;
+        releaseStream();
+        setVoiceState("idle");
+        setSpeechError("Erro durante a gravação do áudio. Tente novamente.");
       };
 
-      recognitionRef.current = recognition;
-      setIsListening(true);
-      recognition.start();
-    } catch {
-      recognitionRef.current = null;
-      setIsListening(false);
-      setSpeechError("Não foi possível iniciar o microfone. Verifique as permissões do navegador.");
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setVoiceState("recording");
+
+      maxTimerRef.current = window.setTimeout(() => {
+        stopRecording();
+      }, MAX_RECORDING_MS);
+    } catch (err) {
+      releaseStream();
+      setVoiceState("idle");
+      const errorName = err instanceof Error ? err.name : "";
+      if (errorName === "NotAllowedError" || errorName === "PermissionDeniedError") {
+        setSpeechError(
+          "Permissão do microfone bloqueada. Libere o microfone no navegador e tente novamente."
+        );
+      } else if (errorName === "NotFoundError" || errorName === "DevicesNotFoundError") {
+        setSpeechError("Nenhum microfone encontrado neste dispositivo.");
+      } else {
+        setSpeechError(
+          "Não foi possível acessar o microfone. Abra o app fora da prévia ou digite sua ideia."
+        );
+      }
+    }
+  };
+
+  const handleToggleVoice = () => {
+    if (isTranscribing) return;
+    if (isRecording) {
+      stopRecording();
+    } else {
+      void startRecording();
     }
   };
 
@@ -182,7 +250,10 @@ export function PromptMatcher({ onOpenDetails }: PromptMatcherProps) {
       textareaRef.current?.focus();
       return;
     }
-    if (isListening) stopListening();
+    if (isRecording) {
+      cancelledRef.current = true;
+      stopRecording();
+    }
     setSpeechError(null);
     setActiveQuery(cleaned);
     setResult(matchPortfolioProject(cleaned));
@@ -244,7 +315,7 @@ export function PromptMatcher({ onOpenDetails }: PromptMatcherProps) {
               placeholder="Descreva sua ideia..."
               className="w-full resize-none rounded-2xl bg-black/60 px-5 py-4 text-left text-base sm:text-lg text-[#F5F5F7] placeholder:text-zinc-500 border border-white/[0.08] focus:border-violet-400/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/30 transition-colors leading-relaxed"
             />
-            {isListening && (
+            {isRecording && (
               <div
                 aria-live="polite"
                 className="pointer-events-none absolute right-4 top-4 flex items-center gap-1"
@@ -263,17 +334,25 @@ export function PromptMatcher({ onOpenDetails }: PromptMatcherProps) {
               type="button"
               id="voice-transcribe-btn"
               onClick={handleToggleVoice}
-              aria-pressed={isListening}
-              className={`inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/50 ${
-                isListening
+              disabled={isTranscribing}
+              aria-pressed={isRecording}
+              className={`inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-wait focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/50 ${
+                isRecording
                   ? "bg-violet-500/25 text-violet-100 border border-violet-300/60 shadow-[0_0_24px_rgba(139,92,246,0.4)]"
-                  : "glass-chip text-[#F5F5F7]"
+                  : isTranscribing
+                    ? "bg-white/10 text-zinc-200 border border-white/20"
+                    : "glass-chip text-[#F5F5F7]"
               }`}
             >
-              {isListening ? (
+              {isRecording ? (
                 <>
-                  <MicOff className="h-4 w-4" />
+                  <Square className="h-3.5 w-3.5 fill-current" />
                   Parar
+                </>
+              ) : isTranscribing ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Transcrevendo...
                 </>
               ) : (
                 <>
@@ -287,7 +366,7 @@ export function PromptMatcher({ onOpenDetails }: PromptMatcherProps) {
               type="submit"
               id="find-app-match-btn"
               aria-label="Ver modelo ideal"
-              disabled={!query.trim()}
+              disabled={!query.trim() || isTranscribing}
               className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#FFFFFF] text-[#000000] transition-all duration-200 hover:scale-105 hover:shadow-[0_0_28px_rgba(196,181,253,0.4)] active:scale-95 disabled:opacity-35 disabled:hover:scale-100 disabled:cursor-not-allowed shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
             >
               <ArrowRight className="h-5 w-5" />
@@ -335,7 +414,7 @@ export function PromptMatcher({ onOpenDetails }: PromptMatcherProps) {
 
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
                   <div className="sm:col-span-5">
-                    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0B0B10]">
+                    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-white/[0.12] bg-[#000000]">
                       {!imageErrorId[result.primary.id] ? (
                         <img
                           src={result.primary.image}
