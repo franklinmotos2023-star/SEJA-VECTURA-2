@@ -48,13 +48,10 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
     image: "/images/demo-vendas.jpg",
     imageAlt: "Notebook e smartphone exibindo o Site/App de Vendas com catálogo, carrinho e recibo",
     keywords: [
-      "venda", "vendas", "vender", "loja", "ecommerce", "e-commerce", "catalogo", "vitrine",
-      "carrinho", "compra", "compras", "comprar", "cupom", "cupons", "desconto", "pedido",
-      "pedidos", "carro", "carros", "automovel", "automoveis", "veiculo", "veiculos", "moto",
-      "peca", "pecas", "acessorio", "acessorios", "recibo", "recibos", "contrato", "contratos",
-      "proposta", "propostas", "cliente", "comercio", "varejo", "roupa", "roupas", "produto",
-      "produtos", "orcamento", "faturar", "faturamento", "pagar", "pagamento", "checkout",
-      "restaurante", "delivery", "cardapio", "whatsapp"
+      "site de vendas", "app de vendas", "sistema de vendas", "vender na internet",
+      "vender online", "venda online", "vendas online", "loja online", "loja virtual",
+      "ecommerce", "e commerce", "carrinho de compra", "carrinho de compras",
+      "vender", "vendas", "venda", "catalogo de vendas", "catalogo online"
     ],
     examplePrompt: "Quero um site de vendas com carrinho, cupons e pedidos no WhatsApp",
     reasonTemplate:
@@ -83,11 +80,11 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
     image: "/images/demo-ordem-servico.jpg",
     imageAlt: "Tablet exibindo o painel Kanban do Site/App com Ordem de Serviço",
     keywords: [
-      "ordem", "servico", "servicos", "os", "o.s", "oficina", "mecanica", "mecanico", "reparo",
-      "reparos", "conserto", "consertos", "manutencao", "assistencia", "tecnica", "tecnico",
-      "celular", "computador", "eletronica", "diagnostico", "fluxo", "caixa", "workflow",
-      "mecflow", "etapa", "etapas", "chamado", "chamados", "orcamento", "entrega", "bancada",
-      "status", "acompanhar", "producao", "lava", "jato", "funilaria", "estetica", "automotiva"
+      "ordem de servico", "ordens de servico", "controle de os", "sistema de os",
+      "app de os", "site de os", "abrir os", "gerenciar os", "oficina mecanica",
+      "oficina", "mecanica", "assistencia tecnica", "controle de reparo",
+      "controle de reparos", "gestao de servicos", "venda de servico", "venda de servicos",
+      "mecflow"
     ],
     examplePrompt: "Preciso controlar ordens de serviço e etapas de reparo da minha oficina",
     reasonTemplate:
@@ -116,12 +113,10 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
     image: "/images/demo-agendamentos.jpg",
     imageAlt: "Smartphone exibindo a agenda e seleção de horários do Site/App para Agendamentos",
     keywords: [
-      "agenda", "agendamento", "agendamentos", "agendar", "marcar", "horario", "horarios",
-      "reserva", "reservas", "reservar", "booking", "consulta", "consultas", "revisao",
-      "oleo", "troca", "barbearia", "salao", "cabelo", "unha", "estetica", "clinica",
-      "medico", "dentista", "psicologo", "personal", "aula", "atendimento", "sessao",
-      "rapido", "confirmacao", "fila", "calendario", "data", "hora", "disponibilidade",
-      "pet", "banho", "tosa", "quadra", "estudio"
+      "agendamento", "agendamentos", "agendar", "agenda online", "sistema de agendamento",
+      "app de agendamento", "site de agendamento", "marcar horario", "marcar horarios",
+      "reserva online", "reservar horario", "sistema de reserva", "sistema de reservas",
+      "booking", "marcar consulta", "marcar revisao"
     ],
     examplePrompt: "Quero um app para meus clientes agendarem horários online",
     reasonTemplate:
@@ -150,11 +145,9 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
     image: "/images/demo-estoque.jpg",
     imageAlt: "Monitor exibindo o painel de níveis e SKUs do Site/App para Estoque",
     keywords: [
-      "estoque", "inventario", "almoxarifado", "deposito", "entrada", "saida", "entradas",
-      "saidas", "reposicao", "alerta", "alertas", "item", "itens", "mercadoria", "mercadorias",
-      "produto", "produtos", "sku", "lote", "quantidade", "balanco", "controle", "insumo",
-      "insumos", "material", "materiais", "fornecedor", "galpao", "distribuidora", "pecas",
-      "falta", "critico", "registro", "movimentacao", "conferencia", "armazenagem"
+      "controle de estoque", "gestao de estoque", "sistema de estoque", "app de estoque",
+      "site de estoque", "estoque", "inventario", "almoxarifado", "entradas e saidas",
+      "entrada e saida"
     ],
     examplePrompt: "Quero controlar entradas, saídas e alertas de reposição no estoque",
     reasonTemplate:
@@ -183,11 +176,9 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
     image: "/images/demo-ponto.jpg",
     imageAlt: "Smartphone exibindo o relógio e registro de batidas do Site/App de Ponto Eletrônico",
     keywords: [
-      "ponto", "eletronico", "digital", "batida", "bater", "frequencia", "jornada", "escala",
-      "turno", "equipe", "equipes", "funcionario", "funcionarios", "colaborador", "colaboradores",
-      "rh", "folha", "extra", "extras", "atraso", "falta", "faltas", "presenca", "registro",
-      "externo", "externa", "campo", "entrada", "saida", "almoco", "intervalo", "pausa",
-      "relogio", "horario de trabalho", "time", "empresa", "gestao de pessoas"
+      "ponto eletronico", "ponto digital", "bater ponto", "batida de ponto",
+      "registro de ponto", "controle de ponto", "sistema de ponto", "app de ponto",
+      "site de ponto", "folha de ponto", "controle de frequencia"
     ],
     examplePrompt: "Preciso de um app de ponto eletrônico para minha equipe registrar horários",
     reasonTemplate:
@@ -215,46 +206,31 @@ export interface MatchResult {
 export function matchPortfolioProject(rawQuery: string): MatchResult {
   const normalized = normalizeText(rawQuery);
   const tokens = normalized.split(" ").filter((t) => t.length >= 2);
+  const paddedQuery = ` ${normalized} `;
 
   const scored = PORTFOLIO_PROJECTS.map((project) => {
     let score = 0;
-    const matchedKeywords: string[] = [];
 
     for (const kw of project.keywords) {
       const normalizedKw = normalizeText(kw);
+      if (!normalizedKw) continue;
+
       if (normalizedKw.includes(" ")) {
-        if (normalized.includes(normalizedKw)) {
-          score += 5;
-          matchedKeywords.push(kw);
+        if (paddedQuery.includes(` ${normalizedKw} `)) {
+          score += 6;
         }
-      } else {
-        if (tokens.includes(normalizedKw)) {
-          score += 3;
-          matchedKeywords.push(kw);
-        } else if (
-          normalizedKw.length >= 4 &&
-          tokens.some((tok) => tok.startsWith(normalizedKw) || normalizedKw.startsWith(tok))
-        ) {
-          score += 1.5;
-          matchedKeywords.push(kw);
-        }
+      } else if (tokens.includes(normalizedKw)) {
+        score += 3;
       }
     }
 
-    // Extra boost if project title words appear directly in query
-    const titleWords = normalizeText(project.shortTitle).split(" ").filter((w) => w.length >= 3);
-    for (const tw of titleWords) {
-      if (tokens.includes(tw)) score += 3.5;
-    }
-
-    // Tie-breaker order based on core revenue priority
-    return { project, score, matchedKeywords };
+    return { project, score };
   });
 
   scored.sort((a, b) => b.score - a.score);
 
   const best = scored[0];
-  const hasStrongMatch = best.score > 0;
+  const hasStrongMatch = best.score >= 3;
 
   return {
     primary: best.project,

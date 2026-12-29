@@ -1,17 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Clock,
-  Loader2,
-  Mic,
-  RotateCcw,
-  Square
-} from "lucide-react";
+import { ArrowRight, ArrowUpRight, RotateCcw } from "lucide-react";
 import {
   PortfolioProject,
-  MatchResult,
   buildWhatsAppUrl,
   matchPortfolioProject
 } from "../data/projects";
@@ -21,489 +12,226 @@ interface PromptMatcherProps {
   onOpenDetails: (project: PortfolioProject) => void;
 }
 
-const MAX_RECORDING_MS = 45000;
-
-function pickSupportedMimeType(): string {
-  if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
-    return "";
-  }
-  const candidates = [
-    "audio/webm;codecs=opus",
-    "audio/webm",
-    "audio/mp4",
-    "audio/ogg;codecs=opus",
-    "audio/ogg"
-  ];
-  return candidates.find((type) => MediaRecorder.isTypeSupported(type)) ?? "";
-}
-
-function blobToBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      if (typeof reader.result !== "string") {
-        reject(new Error("Falha ao ler áudio gravado."));
-        return;
-      }
-      const commaIndex = reader.result.indexOf(",");
-      resolve(commaIndex >= 0 ? reader.result.slice(commaIndex + 1) : reader.result);
-    };
-    reader.onerror = () => reject(new Error("Falha ao ler áudio gravado."));
-    reader.readAsDataURL(blob);
-  });
+interface RedirectFlow {
+  type: "match" | "whatsapp";
+  message: string;
+  subtitle?: string;
+  targetUrl: string;
+  project?: PortfolioProject;
+  durationMs: number;
 }
 
 export function PromptMatcher({ onOpenDetails }: PromptMatcherProps) {
   const [query, setQuery] = useState("");
-  const [voiceState, setVoiceState] = useState<"idle" | "recording" | "transcribing">("idle");
-  const [speechError, setSpeechError] = useState<string | null>(null);
-  const [result, setResult] = useState<MatchResult | null>(null);
-  const [activeQuery, setActiveQuery] = useState("");
-  const [imageErrorId, setImageErrorId] = useState<Record<string, boolean>>({});
+  const [flow, setFlow] = useState<RedirectFlow | null>(null);
+  const [completed, setCompleted] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const resultRef = useRef<HTMLDivElement>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const chunksRef = useRef<BlobPart[]>([]);
-  const maxTimerRef = useRef<number | null>(null);
-  const cancelledRef = useRef(false);
-
-  const isRecording = voiceState === "recording";
-  const isTranscribing = voiceState === "transcribing";
-
-  const releaseStream = () => {
-    if (maxTimerRef.current !== null) {
-      window.clearTimeout(maxTimerRef.current);
-      maxTimerRef.current = null;
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-    }
-  };
+  const redirectTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
-      cancelledRef.current = true;
-      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
-        try {
-          mediaRecorderRef.current.stop();
-        } catch {
-          // ignore cleanup errors
-        }
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
       }
-      releaseStream();
     };
   }, []);
 
-  const uploadForTranscription = async (audioBlob: Blob, mimeType: string) => {
-    if (audioBlob.size < 400) {
-      setVoiceState("idle");
-      setSpeechError("Áudio muito curto. Fale sua ideia por pelo menos 1 segundo.");
-      return;
+  const clearTimer = () => {
+    if (redirectTimerRef.current !== null) {
+      window.clearTimeout(redirectTimerRef.current);
+      redirectTimerRef.current = null;
     }
-
-    setVoiceState("transcribing");
-    setSpeechError(null);
-
-    try {
-      const audioBase64 = await blobToBase64(audioBlob);
-      const response = await fetch("/api/transcribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          audioBase64,
-          mimeType: mimeType || audioBlob.type || "audio/webm"
-        })
-      });
-
-      const payload = (await response.json().catch(() => ({}))) as {
-        text?: string;
-        error?: string;
-      };
-
-      if (!response.ok || !payload.text) {
-        setSpeechError(
-          payload.error || "Não foi possível transcrever o áudio. Tente novamente ou digite."
-        );
-        return;
-      }
-
-      const transcribed = payload.text.trim();
-      setQuery((prev) => {
-        const current = prev.trim();
-        return current ? `${current} ${transcribed}` : transcribed;
-      });
-      textareaRef.current?.focus();
-    } catch {
-      setSpeechError("Sem conexão com o servidor de transcrição. Tente novamente ou digite.");
-    } finally {
-      setVoiceState("idle");
-    }
-  };
-
-  const stopRecording = () => {
-    const recorder = mediaRecorderRef.current;
-    if (recorder && recorder.state !== "inactive") {
-      try {
-        recorder.stop();
-      } catch {
-        releaseStream();
-        setVoiceState("idle");
-      }
-    } else {
-      releaseStream();
-      setVoiceState("idle");
-    }
-  };
-
-  const startRecording = async () => {
-    setSpeechError(null);
-    cancelledRef.current = false;
-
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setSpeechError(
-        "Gravação de áudio não suportada neste navegador. Digite sua ideia no campo acima."
-      );
-      textareaRef.current?.focus();
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (cancelledRef.current) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
-      }
-
-      streamRef.current = stream;
-      chunksRef.current = [];
-
-      const mimeType = pickSupportedMimeType();
-      const recorder = mimeType
-        ? new MediaRecorder(stream, { mimeType })
-        : new MediaRecorder(stream);
-
-      recorder.ondataavailable = (event) => {
-        if (event.data && event.data.size > 0) {
-          chunksRef.current.push(event.data);
-        }
-      };
-
-      recorder.onstop = () => {
-        const finalMime = recorder.mimeType || mimeType || "audio/webm";
-        const recordedChunks = chunksRef.current;
-        chunksRef.current = [];
-        mediaRecorderRef.current = null;
-        releaseStream();
-
-        if (cancelledRef.current) return;
-        const blob = new Blob(recordedChunks, { type: finalMime });
-        void uploadForTranscription(blob, finalMime);
-      };
-
-      recorder.onerror = () => {
-        mediaRecorderRef.current = null;
-        releaseStream();
-        setVoiceState("idle");
-        setSpeechError("Erro durante a gravação do áudio. Tente novamente.");
-      };
-
-      mediaRecorderRef.current = recorder;
-      recorder.start();
-      setVoiceState("recording");
-
-      maxTimerRef.current = window.setTimeout(() => {
-        stopRecording();
-      }, MAX_RECORDING_MS);
-    } catch (err) {
-      releaseStream();
-      setVoiceState("idle");
-      const errorName = err instanceof Error ? err.name : "";
-      if (errorName === "NotAllowedError" || errorName === "PermissionDeniedError") {
-        setSpeechError(
-          "Permissão do microfone bloqueada. Libere o microfone no navegador e tente novamente."
-        );
-      } else if (errorName === "NotFoundError" || errorName === "DevicesNotFoundError") {
-        setSpeechError("Nenhum microfone encontrado neste dispositivo.");
-      } else {
-        setSpeechError(
-          "Não foi possível acessar o microfone. Abra o app fora da prévia ou digite sua ideia."
-        );
-      }
-    }
-  };
-
-  const handleToggleVoice = () => {
-    if (isTranscribing) return;
-    if (isRecording) {
-      stopRecording();
-    } else {
-      void startRecording();
-    }
-  };
-
-  const runMatch = (text: string) => {
-    const cleaned = text.trim();
-    if (!cleaned) {
-      textareaRef.current?.focus();
-      return;
-    }
-    if (isRecording) {
-      cancelledRef.current = true;
-      stopRecording();
-    }
-    setSpeechError(null);
-    setActiveQuery(cleaned);
-    setResult(matchPortfolioProject(cleaned));
-    window.setTimeout(() => {
-      resultRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }, 120);
   };
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    runMatch(query);
-  };
+    const cleaned = query.trim();
+    if (!cleaned) {
+      textareaRef.current?.focus();
+      return;
+    }
 
-  const handleSelectAlternative = (project: PortfolioProject) => {
-    if (!result) return;
-    const pool = [result.primary, ...result.alternatives].filter((p) => p.id !== project.id);
-    setResult({
-      primary: project,
-      alternatives: pool,
-      reason: project.reasonTemplate,
-      exactMatchFound: true
-    });
+    clearTimer();
+    setCompleted(false);
+
+    const matched = matchPortfolioProject(cleaned);
+
+    const nextFlow: RedirectFlow = matched.exactMatchFound
+      ? {
+          type: "match",
+          message: "Temos um exemplo de app ideal",
+          subtitle: matched.primary.title,
+          targetUrl: matched.primary.link,
+          project: matched.primary,
+          durationMs: 2200
+        }
+      : {
+          type: "whatsapp",
+          message:
+            "Estamos enviando seu pedido para nossa equipe. Enviaremos seu app completo em até 24 horas.",
+          targetUrl: buildWhatsAppUrl(
+            `Olá, quero que meu app seja feito em até um dia.\n\nDescrição do app: ${cleaned}`
+          ),
+          durationMs: 2800
+        };
+
+    setFlow(nextFlow);
+
+    redirectTimerRef.current = window.setTimeout(() => {
+      setCompleted(true);
+      redirectTimerRef.current = null;
+      try {
+        window.location.assign(nextFlow.targetUrl);
+      } catch {
+        // Fallback link remains visible below if navigation is restricted by iframe
+      }
+    }, nextFlow.durationMs);
   };
 
   const handleReset = () => {
-    setResult(null);
-    setActiveQuery("");
+    clearTimer();
+    setFlow(null);
+    setCompleted(false);
     setQuery("");
-    setSpeechError(null);
     window.setTimeout(() => textareaRef.current?.focus(), 60);
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
-      runMatch(query);
+      handleSubmit(event as unknown as React.FormEvent);
     }
   };
 
   return (
     <div className="w-full max-w-2xl mx-auto">
-      {/* Minimalist centered glass composer with left-aligned placeholder */}
-      <TiltGlassCard variant="composer" maxTilt={1.8} className="p-4 sm:p-5">
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div className="relative">
-            <label htmlFor="app-idea-input" className="sr-only">
-              Descreva sua ideia
-            </label>
-            <textarea
-              ref={textareaRef}
-              id="app-idea-input"
-              rows={3}
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                if (speechError) setSpeechError(null);
-              }}
-              onKeyDown={handleKeyDown}
-              placeholder="Descreva sua ideia..."
-              className="w-full resize-none rounded-2xl bg-black/60 px-5 py-4 text-left text-base sm:text-lg text-[#F5F5F7] placeholder:text-zinc-500 border border-white/[0.08] focus:border-violet-400/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/30 transition-colors leading-relaxed"
-            />
-            {isRecording && (
-              <div
-                aria-live="polite"
-                className="pointer-events-none absolute right-4 top-4 flex items-center gap-1"
-              >
-                <span className="inline-block h-3.5 w-0.5 rounded-full bg-violet-300 voice-bar" />
-                <span className="inline-block h-3.5 w-0.5 rounded-full bg-violet-300 voice-bar voice-bar-delay-1" />
-                <span className="inline-block h-3.5 w-0.5 rounded-full bg-violet-300 voice-bar voice-bar-delay-2" />
-                <span className="inline-block h-3.5 w-0.5 rounded-full bg-violet-300 voice-bar voice-bar-delay-3" />
-              </div>
-            )}
-          </div>
+      {/* Full-field glass composer with circular white arrow button in bottom-right corner */}
+      <TiltGlassCard variant="composer" maxTilt={1.6} className="p-0">
+        <form onSubmit={handleSubmit} className="relative">
+          <label htmlFor="app-idea-input" className="sr-only">
+            Descreva sua ideia
+          </label>
+          <textarea
+            ref={textareaRef}
+            id="app-idea-input"
+            rows={4}
+            value={query}
+            disabled={Boolean(flow && !completed)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              if (flow && completed) {
+                clearTimer();
+                setFlow(null);
+                setCompleted(false);
+              }
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder="Descreva sua ideia..."
+            className="block w-full min-h-[148px] sm:min-h-[164px] resize-none bg-transparent pl-6 pr-20 pt-5 pb-16 text-left text-base sm:text-lg text-[#F5F5F7] placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400/40 rounded-[28px] leading-relaxed disabled:opacity-70 transition-opacity"
+          />
 
-          {/* Strictly only: "Falar ideia" button + white circle arrow submit button */}
-          <div className="flex items-center justify-center gap-3">
-            <button
-              type="button"
-              id="voice-transcribe-btn"
-              onClick={handleToggleVoice}
-              disabled={isTranscribing}
-              aria-pressed={isRecording}
-              className={`inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-wait focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/50 ${
-                isRecording
-                  ? "bg-violet-500/25 text-violet-100 border border-violet-300/60 shadow-[0_0_24px_rgba(139,92,246,0.4)]"
-                  : isTranscribing
-                    ? "bg-white/10 text-zinc-200 border border-white/20"
-                    : "glass-chip text-[#F5F5F7]"
-              }`}
-            >
-              {isRecording ? (
-                <>
-                  <Square className="h-3.5 w-3.5 fill-current" />
-                  Parar
-                </>
-              ) : isTranscribing ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Transcrevendo...
-                </>
-              ) : (
-                <>
-                  <Mic className="h-4 w-4" />
-                  Falar ideia
-                </>
-              )}
-            </button>
-
-            <button
-              type="submit"
-              id="find-app-match-btn"
-              aria-label="Ver modelo ideal"
-              disabled={!query.trim() || isTranscribing}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#FFFFFF] text-[#000000] transition-all duration-200 hover:scale-105 hover:shadow-[0_0_28px_rgba(196,181,253,0.4)] active:scale-95 disabled:opacity-35 disabled:hover:scale-100 disabled:cursor-not-allowed shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
-            >
-              <ArrowRight className="h-5 w-5" />
-            </button>
-          </div>
+          <button
+            type="submit"
+            id="find-app-match-btn"
+            aria-label="Enviar ideia"
+            disabled={!query.trim() || Boolean(flow && !completed)}
+            className="absolute right-4 bottom-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#FFFFFF] text-[#000000] transition-all duration-200 hover:scale-105 hover:shadow-[0_0_28px_rgba(196,181,253,0.45)] active:scale-95 disabled:opacity-35 disabled:hover:scale-100 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+          >
+            <ArrowRight className="h-5 w-5" />
+          </button>
         </form>
       </TiltGlassCard>
 
-      {speechError && (
-        <p role="alert" className="mt-3 text-center text-xs text-violet-200/90 px-2">
-          {speechError}
-        </p>
-      )}
-
-      {/* Matched Portfolio Result + 1-Day Delivery Promise */}
+      {/* Smooth loading message + animated progress bar + automatic redirect */}
       <AnimatePresence mode="wait">
-        {result && (
+        {flow && (
           <motion.div
-            ref={resultRef}
-            key={result.primary.id}
-            initial={{ opacity: 0, y: 18, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -12, scale: 0.99 }}
-            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className="mt-6 w-full text-left"
+            key={`${flow.type}-${flow.targetUrl}`}
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-7 px-2 sm:px-4"
+            aria-live="polite"
           >
-            <TiltGlassCard variant="highlight" maxTilt={2} className="p-5 sm:p-6">
-              <div className="flex flex-col gap-5">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-4 border-b border-white/[0.10]">
-                  <div className="flex items-center gap-2 text-xs sm:text-sm text-[#F5F5F7]">
-                    <Clock className="h-4 w-4 text-violet-300 shrink-0" />
-                    <span>
-                      <strong className="font-semibold text-white">Em até 1 dia</strong>, seu site ou app personalizado estará pronto.
-                    </span>
-                  </div>
+            <div className="flex flex-col items-center text-center gap-2 mb-4">
+              <motion.p
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+                className="font-display text-base sm:text-lg font-medium text-white leading-snug max-w-xl"
+              >
+                {flow.message}
+              </motion.p>
+
+              {flow.subtitle && (
+                <motion.span
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.35, delay: 0.14 }}
+                  className="text-xs sm:text-sm text-violet-300"
+                >
+                  {flow.subtitle}
+                </motion.span>
+              )}
+            </div>
+
+            {/* Smooth compositor-only progress bar */}
+            <div className="relative mx-auto h-1.5 w-full max-w-md overflow-hidden rounded-full bg-white/[0.10]">
+              <motion.div
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: 1 }}
+                transition={{
+                  duration: flow.durationMs / 1000,
+                  ease: [0.22, 1, 0.36, 1]
+                }}
+                style={{ transformOrigin: "left center" }}
+                className="h-full w-full rounded-full bg-gradient-to-r from-violet-400 via-white to-violet-300 shadow-[0_0_20px_rgba(196,181,253,0.75)]"
+              />
+            </div>
+
+            {/* Post-completion direct actions in case browser/preview restricts auto-redirect */}
+            <AnimatePresence>
+              {completed && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                  className="mt-5 flex flex-wrap items-center justify-center gap-3"
+                >
+                  <a
+                    href={flow.targetUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2 text-xs sm:text-sm font-semibold text-black transition-all duration-200 hover:shadow-[0_0_24px_rgba(196,181,253,0.4)] whitespace-nowrap"
+                  >
+                    {flow.type === "match" ? "Abrir exemplo" : "Abrir WhatsApp"}
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </a>
+
+                  {flow.project && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenDetails(flow.project!)}
+                      className="glass-chip rounded-full px-4 py-2 text-xs sm:text-sm font-medium text-zinc-200 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      Detalhes
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-white transition-colors whitespace-nowrap self-start sm:self-auto cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2 py-2 text-xs sm:text-sm font-medium text-zinc-400 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Nova ideia
                   </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
-                  <div className="sm:col-span-5">
-                    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-white/[0.12] bg-[#000000]">
-                      {!imageErrorId[result.primary.id] ? (
-                        <img
-                          src={result.primary.image}
-                          alt={result.primary.imageAlt}
-                          referrerPolicy="no-referrer"
-                          onError={() =>
-                            setImageErrorId((prev) => ({
-                              ...prev,
-                              [result.primary.id]: true
-                            }))
-                          }
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center p-4 text-center bg-gradient-to-br from-zinc-900 via-[#0d0b14] to-black">
-                          <span className="font-display text-sm font-semibold text-white">
-                            {result.primary.title}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="sm:col-span-7 flex flex-col gap-3">
-                    <span className="text-xs text-violet-300 font-medium">
-                      {result.exactMatchFound ? "Modelo mais próximo" : "Base recomendada"}
-                    </span>
-
-                    <h2 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-white">
-                      {result.primary.title}
-                    </h2>
-
-                    <p className="text-sm text-zinc-300 leading-relaxed">
-                      {result.reason}
-                    </p>
-
-                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                      <a
-                        href={buildWhatsAppUrl(
-                          `Olá! Quero criar meu ${result.primary.title} em até 1 dia.\n\nMinha ideia: "${activeQuery}"`
-                        )}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center justify-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-black transition-all duration-200 hover:shadow-[0_0_24px_rgba(196,181,253,0.35)] whitespace-nowrap shrink-0"
-                      >
-                        Quero em 1 dia
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </a>
-
-                      <a
-                        href={result.primary.link}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="glass-chip inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs sm:text-sm font-medium text-white transition-colors whitespace-nowrap shrink-0"
-                      >
-                        Ver exemplo
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </a>
-
-                      <button
-                        type="button"
-                        onClick={() => onOpenDetails(result.primary)}
-                        className="px-2 py-1.5 text-xs sm:text-sm font-medium text-zinc-400 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
-                      >
-                        Detalhes
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {result.alternatives.length > 0 && (
-                  <div className="pt-4 border-t border-white/[0.08] flex flex-wrap items-center gap-2">
-                    <span className="text-xs text-zinc-500 mr-1">
-                      Outras opções:
-                    </span>
-                    {result.alternatives.map((alt) => (
-                      <button
-                        key={alt.id}
-                        type="button"
-                        onClick={() => handleSelectAlternative(alt)}
-                        className="glass-chip rounded-full px-3 py-1 text-xs font-medium text-zinc-300 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
-                      >
-                        {alt.title}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </TiltGlassCard>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </motion.div>
         )}
       </AnimatePresence>

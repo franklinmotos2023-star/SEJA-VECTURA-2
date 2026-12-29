@@ -1,6 +1,6 @@
 {
   "name": "Vectura",
-  "description": "Portfólio minimalista da Vectura de sites e apps sob medida, com busca por texto ou voz e entrega em até 1 dia.",
-  "requestFramePermissions": ["microphone"],
+  "description": "Portfólio minimalista da Vectura de sites e apps sob medida com entrega em até 24 horas.",
+  "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

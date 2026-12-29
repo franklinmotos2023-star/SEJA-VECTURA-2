@@ -109,30 +109,33 @@ body {
   );
 }
 
-@keyframes voiceBar {
-  0%, 100% {
-    transform: scaleY(0.35);
-    opacity: 0.55;
+@keyframes violetShimmer {
+  0% {
+    background-position: 0% 50%;
   }
   50% {
-    transform: scaleY(1);
-    opacity: 1;
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
   }
 }
 
-.voice-bar {
-  transform-origin: center;
-  animation: voiceBar 0.85s ease-in-out infinite;
-}
-
-.voice-bar-delay-1 {
-  animation-delay: 0.12s;
-}
-.voice-bar-delay-2 {
-  animation-delay: 0.24s;
-}
-.voice-bar-delay-3 {
-  animation-delay: 0.36s;
+.violet-shimmer-text {
+  background: linear-gradient(
+    110deg,
+    #8b5cf6 0%,
+    #c4b5fd 28%,
+    #f3e8ff 50%,
+    #a78bfa 72%,
+    #8b5cf6 100%
+  );
+  background-size: 240% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 22px rgba(139, 92, 246, 0.35));
+  animation: violetShimmer 5.5s ease-in-out infinite;
 }
 
 h1, h2, h3 {
@@ -140,8 +143,9 @@ h1, h2, h3 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .voice-bar {
+  .violet-shimmer-text {
     animation: none;
+    background-position: 50% 50%;
   }
   html {
     scroll-behavior: auto;

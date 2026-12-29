@@ -17,7 +17,7 @@ const DELIVERY_STEPS = [
     number: "01",
     title: "Conte o que você precisa",
     description:
-      "Escreva ou fale por voz como imagina seu site ou aplicativo."
+      "Descreva em poucas palavras como imagina seu site ou aplicativo."
   },
   {
     number: "02",
@@ -67,8 +67,9 @@ export default function App() {
             transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
             className="mx-auto max-w-3xl text-center mb-8"
           >
-            <h1 className="font-display text-[clamp(2.25rem,5.5vw,4.5rem)] font-bold leading-[1.04] tracking-[-0.04em] text-white">
-              Como você quer seu app?
+            <h1 className="font-display text-[clamp(2.25rem,5.5vw,4.5rem)] font-bold leading-[1.06] tracking-[-0.04em] text-white">
+              Crie seu site/app em 24 horas,{" "}
+              <span className="violet-shimmer-text whitespace-nowrap">de graça.</span>
             </h1>
           </motion.div>
 
