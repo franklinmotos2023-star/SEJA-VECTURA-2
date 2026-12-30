@@ -30,6 +30,12 @@ const PROJECT_ICONS: Record<string, typeof ShoppingBag> = {
   "pro-3": Clock
 };
 
+function splitProjectTitle(title: string): { prefix: string; subject: string } {
+  const match = title.match(/^(Site\/App\s+(?:de|com|para)\s+)(.+)$/i);
+  if (!match) return { prefix: "", subject: title };
+  return { prefix: match[1], subject: match[2] };
+}
+
 const DELIVERY_STEPS = [
   {
     number: "01",
@@ -174,9 +180,17 @@ export default function App() {
                   </button>
 
                   <div className="flex flex-1 min-w-0 flex-col sm:pt-4 sm:px-1">
-                    <h3 className="font-display text-[15px] sm:text-base font-semibold tracking-tight text-white leading-snug">
-                      {project.title}
-                    </h3>
+                    {(() => {
+                      const { prefix, subject } = splitProjectTitle(project.title);
+                      return (
+                        <h3 className="font-display text-[15px] sm:text-base font-semibold tracking-tight text-white leading-snug">
+                          {prefix && (
+                            <span className="font-light text-zinc-300/90">{prefix}</span>
+                          )}
+                          <span>{subject}</span>
+                        </h3>
+                      );
+                    })()}
 
                     <div className="mt-1.5 sm:mt-auto sm:pt-4 flex items-center justify-start sm:justify-between gap-4 sm:gap-2 text-xs">
                       <button
