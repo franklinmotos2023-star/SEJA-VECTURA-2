@@ -138,12 +138,42 @@ body {
   animation: violetShimmer 5.5s ease-in-out infinite;
 }
 
+@keyframes violetIconShimmer {
+  0% {
+    color: #8b5cf6;
+    filter: drop-shadow(0 0 8px rgba(139, 92, 246, 0.45));
+  }
+  30% {
+    color: #c4b5fd;
+    filter: drop-shadow(0 0 12px rgba(196, 181, 253, 0.55));
+  }
+  50% {
+    color: #f3e8ff;
+    filter: drop-shadow(0 0 14px rgba(216, 180, 254, 0.65));
+  }
+  75% {
+    color: #a78bfa;
+    filter: drop-shadow(0 0 10px rgba(167, 139, 250, 0.5));
+  }
+  100% {
+    color: #8b5cf6;
+    filter: drop-shadow(0 0 8px rgba(139, 92, 246, 0.45));
+  }
+}
+
+.violet-shimmer-icon {
+  color: #c4b5fd;
+  filter: drop-shadow(0 0 10px rgba(139, 92, 246, 0.5));
+  animation: violetIconShimmer 5.5s ease-in-out infinite;
+}
+
 h1, h2, h3 {
   text-wrap: balance;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .violet-shimmer-text {
+  .violet-shimmer-text,
+  .violet-shimmer-icon {
     animation: none;
     background-position: 50% 50%;
   }

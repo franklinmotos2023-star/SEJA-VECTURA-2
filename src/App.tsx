@@ -1,6 +1,16 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { ArrowUpRight, ChevronDown, Instagram, Phone } from "lucide-react";
+import {
+  ArrowUpRight,
+  CalendarCheck,
+  ChevronDown,
+  Clock,
+  Instagram,
+  Package,
+  Phone,
+  ShoppingBag,
+  Wrench
+} from "lucide-react";
 import {
   INSTAGRAM_URL,
   PORTFOLIO_PROJECTS,
@@ -11,6 +21,14 @@ import { PromptMatcher } from "./components/PromptMatcher";
 import { TiltGlassCard } from "./components/TiltGlassCard";
 import { ProjectModal } from "./components/ProjectModal";
 import { VecturaLogo } from "./components/VecturaLogo";
+
+const PROJECT_ICONS: Record<string, typeof ShoppingBag> = {
+  "pro-1": ShoppingBag,
+  "pro-2": Wrench,
+  "pro-2-b": CalendarCheck,
+  "pro-2-c": Package,
+  "pro-3": Clock
+};
 
 const DELIVERY_STEPS = [
   {
@@ -102,25 +120,39 @@ export default function App() {
         className="relative min-h-[100dvh] w-full snap-start flex flex-col justify-center px-4 sm:px-6 lg:px-8 py-16 border-t border-white/[0.06]"
       >
         <div className="mx-auto w-full max-w-7xl">
-          <div className="text-center mb-12 sm:mb-14">
+          <div className="text-center mb-8 sm:mb-14">
             <h2 className="font-display text-3xl sm:text-5xl font-semibold tracking-[-0.035em] text-white">
               Portfólio
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-5">
-            {PORTFOLIO_PROJECTS.map((project) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-5">
+            {PORTFOLIO_PROJECTS.map((project) => {
+              const ThemeIcon = PROJECT_ICONS[project.id] ?? ShoppingBag;
+              return (
               <div key={project.id} className="h-full">
               <TiltGlassCard
                 maxTilt={3.2}
                 className="h-full p-3.5 group"
               >
-                <div className="flex h-full flex-col">
+                <div className="flex h-full flex-row items-center gap-3.5 sm:flex-col sm:items-stretch sm:gap-0">
                   <button
                     type="button"
                     onClick={() => setSelectedProject(project)}
                     aria-label={`Abrir detalhes de ${project.title}`}
-                    className="relative block w-full aspect-[4/3] overflow-hidden rounded-[18px] border border-white/[0.08] bg-[#000000] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/50"
+                    className="sm:hidden flex h-12 w-12 shrink-0 items-center justify-center rounded-[15px] border border-violet-400/25 bg-violet-500/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_0_20px_-6px_rgba(139,92,246,0.45)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/50"
+                  >
+                    <ThemeIcon
+                      className="h-5 w-5 violet-shimmer-icon"
+                      strokeWidth={1.9}
+                    />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedProject(project)}
+                    aria-label={`Abrir detalhes de ${project.title}`}
+                    className="relative hidden sm:block w-full aspect-[4/3] overflow-hidden rounded-[18px] border border-white/[0.08] bg-[#000000] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/50"
                   >
                     {!imageErrors[project.id] ? (
                       <img
@@ -141,12 +173,12 @@ export default function App() {
                     )}
                   </button>
 
-                  <div className="flex flex-1 flex-col pt-4 px-1">
-                    <h3 className="font-display text-base font-semibold tracking-tight text-white leading-snug">
+                  <div className="flex flex-1 min-w-0 flex-col sm:pt-4 sm:px-1">
+                    <h3 className="font-display text-[15px] sm:text-base font-semibold tracking-tight text-white leading-snug">
                       {project.title}
                     </h3>
 
-                    <div className="mt-auto pt-4 flex items-center justify-between gap-2 text-xs">
+                    <div className="mt-1.5 sm:mt-auto sm:pt-4 flex items-center justify-start sm:justify-between gap-4 sm:gap-2 text-xs">
                       <button
                         type="button"
                         onClick={() => setSelectedProject(project)}
@@ -170,7 +202,8 @@ export default function App() {
                 </div>
               </TiltGlassCard>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>
