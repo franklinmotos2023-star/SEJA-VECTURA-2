@@ -82,7 +82,9 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
     ],
     link: "https://vectura-controle-o-s-177673192884.us-west1.run.app",
     image: "/images/demo-ordem-servico.jpg",
-    imageAlt: "Tablet exibindo o painel Kanban do Site/App com Ordem de Serviço",
+    video: "/assets/aistudio/vectura-os-v1_31a3b12a.mp4",
+    videoBg: "light",
+    imageAlt: "Vídeo de demonstração do Site/App com Ordem de Serviço",
     keywords: [
       "ordem de servico", "ordens de servico", "controle de os", "sistema de os",
       "app de os", "site de os", "abrir os", "gerenciar os", "oficina mecanica",
@@ -115,7 +117,9 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
     ],
     link: "https://vectura-booking.ai.studio",
     image: "/images/demo-agendamentos.jpg",
-    imageAlt: "Smartphone exibindo a agenda e seleção de horários do Site/App para Agendamentos",
+    video: "/assets/aistudio/vectura-booking-v1_6cc5a736.mp4",
+    videoBg: "light",
+    imageAlt: "Vídeo de demonstração do Site/App para Agendamentos",
     keywords: [
       "agendamento", "agendamentos", "agendar", "agenda online", "sistema de agendamento",
       "app de agendamento", "site de agendamento", "marcar horario", "marcar horarios",
@@ -147,7 +151,9 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
     ],
     link: "https://vectura-controle-estoque-177673192884.us-west1.run.app",
     image: "/images/demo-estoque.jpg",
-    imageAlt: "Monitor exibindo o painel de níveis e SKUs do Site/App para Estoque",
+    video: "/assets/aistudio/vectura-estoque-v1_b69555e9.mp4",
+    videoBg: "light",
+    imageAlt: "Vídeo de demonstração do Site/App para Estoque",
     keywords: [
       "controle de estoque", "gestao de estoque", "sistema de estoque", "app de estoque",
       "site de estoque", "estoque", "inventario", "almoxarifado", "entradas e saidas",

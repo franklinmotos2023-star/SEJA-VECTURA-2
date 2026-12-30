@@ -155,12 +155,14 @@ export default function App() {
                         Detalhes
                       </button>
                       <a
-                        href={project.link}
+                        href={buildWhatsAppUrl(
+                          `Olá! Quero criar um ${project.title} personalizado como o exemplo do portfólio da Vectura.`
+                        )}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1 font-medium text-white hover:text-violet-300 transition-colors whitespace-nowrap"
                       >
-                        Abrir
+                        Criar agora
                         <ArrowUpRight className="h-3.5 w-3.5" />
                       </a>
                     </div>
