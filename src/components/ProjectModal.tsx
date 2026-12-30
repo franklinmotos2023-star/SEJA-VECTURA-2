@@ -10,9 +10,11 @@ interface ProjectModalProps {
 
 export function ProjectModal({ project, onClose }: ProjectModalProps) {
   const [imageFailed, setImageFailed] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
 
   useEffect(() => {
     setImageFailed(false);
+    setVideoReady(false);
   }, [project?.id]);
 
   useEffect(() => {
@@ -62,8 +64,33 @@ export function ProjectModal({ project, onClose }: ProjectModalProps) {
             </button>
 
             <div className="flex flex-col gap-6">
-              <div className="aspect-[16/10] w-full overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0B0B10]">
-                {!imageFailed ? (
+              <div
+                className={`${
+                  project.video
+                    ? project.videoBg === "light"
+                      ? "aspect-video bg-[#F2F2ED]"
+                      : "aspect-video bg-[#000000]"
+                    : "aspect-[16/10] bg-[#0B0B10]"
+                } relative w-full overflow-hidden rounded-2xl border border-white/[0.12]`}
+              >
+                {project.video && !imageFailed ? (
+                  <video
+                    key={project.video}
+                    src={project.video}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    preload="auto"
+                    aria-label={project.imageAlt}
+                    onLoadedData={() => setVideoReady(true)}
+                    onCanPlay={() => setVideoReady(true)}
+                    onError={() => setImageFailed(true)}
+                    className={`h-full w-full object-contain transition-opacity duration-200 ${
+                      videoReady ? "opacity-100" : "opacity-0"
+                    }`}
+                  />
+                ) : !imageFailed ? (
                   <img
                     src={project.image}
                     alt={project.imageAlt}

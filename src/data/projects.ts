@@ -14,6 +14,8 @@ export interface PortfolioProject {
   features: string[];
   link: string;
   image: string;
+  video?: string;
+  videoBg?: "dark" | "light";
   imageAlt: string;
   keywords: string[];
   examplePrompt: string;
@@ -46,7 +48,9 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
     ],
     link: "https://vectura-vendas-ii-177673192884.us-west1.run.app",
     image: "/images/demo-vendas.jpg",
-    imageAlt: "Notebook e smartphone exibindo o Site/App de Vendas com catálogo, carrinho e recibo",
+    video: "/assets/aistudio/vectura-vendas-v1_8b0194c0.mp4",
+    videoBg: "dark",
+    imageAlt: "Vídeo de demonstração do Site/App de Vendas",
     keywords: [
       "site de vendas", "app de vendas", "sistema de vendas", "vender na internet",
       "vender online", "venda online", "vendas online", "loja online", "loja virtual",
@@ -174,7 +178,9 @@ export const PORTFOLIO_PROJECTS: PortfolioProject[] = [
     ],
     link: "https://vectura-ponto-eletronico-177673192884.us-west1.run.app/",
     image: "/images/demo-ponto.jpg",
-    imageAlt: "Smartphone exibindo o relógio e registro de batidas do Site/App de Ponto Eletrônico",
+    video: "/assets/aistudio/vectura-ponto-eletronico-v1_51e8f644.mp4",
+    videoBg: "light",
+    imageAlt: "Vídeo de demonstração do Site/App de Ponto Eletrônico",
     keywords: [
       "ponto eletronico", "ponto digital", "bater ponto", "batida de ponto",
       "registro de ponto", "controle de ponto", "sistema de ponto", "app de ponto",
