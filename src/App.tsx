@@ -68,7 +68,9 @@ export default function App() {
             className="mx-auto max-w-3xl text-center mb-8"
           >
             <h1 className="font-display text-[clamp(2.25rem,5.5vw,4.5rem)] font-bold leading-[1.06] tracking-[-0.04em] text-white">
-              Crie seu site/app em 24 horas,{" "}
+              Crie seu site/app em
+              <br />
+              minutos,{" "}
               <span className="violet-shimmer-text whitespace-nowrap">de graça.</span>
             </h1>
           </motion.div>
