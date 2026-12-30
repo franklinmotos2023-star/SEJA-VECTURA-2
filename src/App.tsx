@@ -39,9 +39,9 @@ const DELIVERY_STEPS = [
   },
   {
     number: "02",
-    title: "Base validada",
+    title: "Em andamento",
     description:
-      "Partimos de um modelo pronto e adaptado para celular e computador."
+      "Alinhamento para personalizar o site/app do seu jeito."
   },
   {
     number: "03",
